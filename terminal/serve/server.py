@@ -1439,6 +1439,10 @@ class StrataEngine:
             pin["preexec_fn"] = lambda: (say_nice() if say_nice else None, os.nice(nice))[0]
             print(f"[strata] engine priority: nice +{nice} (this PC has built-in Radeon graphics that usually draw the desktop; "
                   "STRATA_ENGINE_NICE=0 turns it off)", flush=True)
+        # --conversation-spill-persist: at QUIT the engine first writes its conversations to the disk (GBs)
+        if "--conversation-spill-persist" in args:
+            # persist QUIT writes the parked conversations first: give the wait room (config "engine_quit_wait_s" still wins)
+            self.quit_wait_s = max(300.0, engine_quit_wait_s())
         end_leftover_engines(exe)                        # one an earlier run lost still holds the GPU and the memory
         oomd_pacer.make_room(args)                       # Linux desktop: the file cache an earlier start left is dropped first, so the engine's RAM is free (serve/oomd_pacer.py)
         spawned_at = time.monotonic()
@@ -4690,6 +4694,7 @@ class StrataEngine:
                     self.proc.stdin.close()  # Windows' detached stdin reader must see EOF before shutdown
                     quit_wait = getattr(self, "quit_wait_s", None)
                     self.proc.wait(timeout=quit_wait if quit_wait is not None else engine_quit_wait_s())
+
                 except (OSError, ValueError, subprocess.TimeoutExpired):
                     self.proc.terminate()
                     self.proc.wait(timeout=ENGINE_TERM_WAIT_S)
